@@ -764,186 +764,40 @@ body.lock-on { overflow:hidden; }
     <input id="impFile" type="file" accept="application/json">
   </div>
   <div class="card">
+    <p><b>Catalog CSV</b></p>
+    <p class="muted">Bulk add products for the open store. Download the blank template, fill it on a phone or computer, then preview and import.</p>
+    <button class="btn btn-ghost" id="catTplBtn" type="button">Download blank catalog template</button>
+    <button class="btn btn-ghost" id="catExpBtn" type="button" style="margin-top:8px">Export THIS store catalog CSV</button>
+    <label style="margin-top:10px">Import catalog CSV</label>
+    <input id="catImpFile" type="file" accept=".csv,text/csv">
+    <div id="catImpPreview" style="display:none;margin-top:12px">
+      <p class="muted" id="catImpSummary" style="margin:0 0 8px"></p>
+      <div style="overflow:auto;max-height:220px;border:1px solid #ddd;border-radius:12px">
+        <table id="catImpTable" style="font-size:14px"></table>
+      </div>
+      <button class="btn btn-g" id="catImpGo" type="button" style="margin-top:10px">Import into this store</button>
+      <button class="btn btn-ghost" id="catImpCancel" type="button" style="margin-top:8px">Cancel preview</button>
+      <p id="catImpMsg" class="muted"></p>
+    </div>
+  </div>
+  <div class="card">
+    <p><b>Clear catalog</b></p>
+    <p class="muted">Empties products in <b>all three stores</b>. Sales history stays. A CSV backup downloads first.</p>
+    <label>Type CLEAR to confirm</label>
+    <input id="clearCatConfirm" class="ylw" autocomplete="off" placeholder="CLEAR" style="text-transform:uppercase;letter-spacing:2px">
+    <button class="btn btn-r" id="clearCatBtn" type="button" style="margin-top:10px">Clear catalog · backup CSV first</button>
+    <p id="clearCatMsg" class="muted"></p>
+  </div>
+  <div class="card">
     <p class="muted">Install: iPhone/iPad Share → Add to Home Screen. Android menu → Install app. Works offline after first open. Help, FAQ, and the tutorial are in the menu.</p>
     <button class="btn btn-r" id="wipeBtn">Erase demo sales only</button>
   </div>
 </section>
 
 <script>
-const SEED = [
-  {code:"UNL",name:"Unleaded",cat:"Gas station",unit:"L",cost:0,price:0,reo:0,start:0,keys:"unleaded, gas, gasoline, regular"},
-  {code:"PUNL",name:"Premium unleaded",cat:"Gas station",unit:"L",cost:0,price:0,reo:0,start:0,keys:"premium, unleaded, gas, gasoline"},
-  {code:"HOOK6",name:"Fish hook pack #6",cat:"Fishing supplies",unit:"pack",cost:15,price:25,reo:5,start:10,keys:"hook,kawit,fishing,bingwit"},
-  {code:"LINE50",name:"Fishing line 50m",cat:"Fishing supplies",unit:"pc",cost:35,price:55,reo:3,start:8,keys:"line,nylon,fishing,pisi"},
-  {code:"SINK",name:"Sinker / lead weight",cat:"Fishing supplies",unit:"pc",cost:8,price:15,reo:8,start:20,keys:"sinker,tingga,weight,fishing"},
-  {code:"BAIT",name:"Dried bait / pain",cat:"Fishing supplies",unit:"pack",cost:12,price:20,reo:5,start:12,keys:"bait,pain,fishing"},
-  {code:"COKE8",name:"Coke Mismo / 8oz bottle",cat:"Groceries",unit:"btl",cost:16,price:22,reo:24,start:48,keys:"coke,kola,mismo,red,softdrinks,bote"},
-  {code:"COKE15",name:"Coke 1.5L",cat:"Groceries",unit:"btl",cost:62,price:78,reo:6,start:12,keys:"coke,liter,1.5,family"},
-  {code:"COKECS",name:"Coke crate (24 bottles)",cat:"Groceries",unit:"crate",cost:380,price:480,reo:2,start:8,keys:"coke,crate,case,kahon"},
-  {code:"PEPSI8",name:"Pepsi bottle",cat:"Groceries",unit:"btl",cost:16,price:22,reo:24,start:48,keys:"pepsi,kola,blue"},
-  {code:"RC8",name:"RC Cola bottle",cat:"Groceries",unit:"btl",cost:14,price:20,reo:24,start:36,keys:"rc,cola,kola"},
-  {code:"C2-500",name:"C2 Apple 500ml",cat:"Groceries",unit:"btl",cost:20,price:28,reo:8,start:18,keys:"c2,apple,juice"},
-  {code:"WAT500",name:"Nature Spring 500ml",cat:"Groceries",unit:"btl",cost:10,price:16,reo:12,start:24,keys:"water,tubig,nature"},
-  {code:"SML330",name:"San Mig Light 330ml",cat:"Groceries",unit:"btl",cost:38,price:52,reo:8,start:24,keys:"san mig,beer,light,sm"},
-  {code:"SM-PALE",name:"San Mig Pale Pilsen",cat:"Groceries",unit:"btl",cost:38,price:52,reo:8,start:24,keys:"san mig,beer,pale,pilsen"},
-  {code:"RH330",name:"Red Horse 330ml",cat:"Groceries",unit:"btl",cost:42,price:58,reo:8,start:24,keys:"red horse,beer,kabayo"},
-  {code:"LM-PC",name:"Lucky Me Pancit Canton",cat:"Groceries",unit:"pack",cost:14,price:20,reo:10,start:30,keys:"lucky,canton,noodles,pancit"},
-  {code:"NOVA",name:"Nova Country Cheddar",cat:"Groceries",unit:"pack",cost:18,price:25,reo:8,start:15,keys:"nova,chips,chichirya"},
-  {code:"KPK78",name:"Kopiko 78",cat:"Groceries",unit:"cup",cost:18,price:28,reo:6,start:12,keys:"kopiko,kape,coffee"},
-  {code:"EMPTY",name:"Empty bottle / bote return",cat:"Groceries",unit:"btl",cost:0,price:0,reo:0,start:0,keys:"bote,empty,return,blangko"},
-  {code:"YUM-HD",name:"Yum Shots Hotdog",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"yum shots, hotdog, meryenda, stick",photo:""},
-  {code:"YUM-TO",name:"Yum Shots Tomato",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"yum shots, tomato, meryenda, stick",photo:""},
-  {code:"CHUMZ",name:"Chumz Cheese Ring",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"chumz, cheese ring, meryenda, stick",photo:""},
-  {code:"FISHCK",name:"Fish Cake corn puff",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"fish cake, meryenda, stick",photo:""},
-  {code:"BAWANG",name:"Bawang na Bawang 3-in-1",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"bawang, lips, meryenda, stick",photo:""},
-  {code:"ALI-SW",name:"Alibaba Sweet Corn",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"alibaba, sweet corn, meryenda, stick",photo:""},
-  {code:"ALI-BBQ",name:"Alibaba Barbecue",cat:"Groceries",unit:"stick",cost:0,price:2,reo:0,start:0,keys:"alibaba, barbecue, meryenda, stick",photo:""},
-  {code:"MUNCH-R",name:"Muncher green peas Beef Spicy jumbo",cat:"Groceries",unit:"pc",cost:0,price:10,reo:0,start:0,keys:"muncher, spicy, peas, meryenda",photo:""},
-  {code:"MUNCH-G",name:"Muncher green peas Original jumbo",cat:"Groceries",unit:"pc",cost:0,price:10,reo:0,start:0,keys:"muncher, peas, meryenda",photo:""},
-  {code:"BANGUS",name:"Sizzling Bangus crackers bundle",cat:"Groceries",unit:"pc",cost:0,price:22,reo:0,start:0,keys:"bangus, crackers",photo:""},
-  {code:"STAR-M",name:"Star margarine tub",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"star, margarine, margarina",photo:""},
-  {code:"RENO",name:"Reno liver spread",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"reno, liver, palaman",photo:""},
-  {code:"LC-HAM",name:"Lady's Choice Ham spread",cat:"Groceries",unit:"pc",cost:0,price:18,reo:0,start:0,keys:"ladies choice, ham, palaman",photo:""},
-  {code:"LC-CHK",name:"Lady's Choice Chicken spread",cat:"Groceries",unit:"pc",cost:0,price:18,reo:0,start:0,keys:"ladies choice, chicken, palaman",photo:""},
-  {code:"LC-TUN",name:"Lady's Choice Tuna spread",cat:"Groceries",unit:"pc",cost:0,price:18,reo:0,start:0,keys:"ladies choice, tuna, palaman",photo:""},
-  {code:"LC-BAC",name:"Lady's Choice Bacon spread",cat:"Groceries",unit:"pc",cost:0,price:18,reo:0,start:0,keys:"ladies choice, bacon, palaman",photo:""},
-  {code:"ALASKA-S",name:"Alaska condensed sakto",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"alaska, condensada, sachet, gatas",photo:""},
-  {code:"BEAR-S",name:"Bear Brand Fortified sachet",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"bear brand, gatas, sachet",photo:""},
-  {code:"NES-CW",name:"Nescafé Creamy White twin",cat:"Groceries",unit:"pc",cost:0,price:15,reo:0,start:0,keys:"nescafe, creamy white, kape",photo:""},
-  {code:"NES-ORG",name:"Nescafé Original twin",cat:"Groceries",unit:"pc",cost:0,price:15,reo:0,start:0,keys:"nescafe original, kape",photo:""},
-  {code:"NES-40",name:"Nescafé Classic 40g",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"nescafe 40, kape",photo:""},
-  {code:"KOP-BR",name:"Kopiko Brown twin",cat:"Groceries",unit:"pc",cost:0,price:15,reo:0,start:0,keys:"kopiko brown, kape",photo:""},
-  {code:"KOP-BL",name:"Kopiko Blanca",cat:"Groceries",unit:"pc",cost:0,price:15,reo:0,start:0,keys:"kopiko blanca, kape",photo:""},
-  {code:"KOP-BK",name:"Kopiko Black 3-in-1",cat:"Groceries",unit:"pc",cost:0,price:15,reo:0,start:0,keys:"kopiko black, kape",photo:""},
-  {code:"GT-W",name:"Great Taste White",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"great taste, white, kape",photo:""},
-  {code:"GT-CH",name:"Great Taste Choco",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"great taste, choco, kape",photo:""},
-  {code:"GT-PREM",name:"Great Taste Premium Classic 40g",cat:"Groceries",unit:"pc",cost:0,price:52,reo:0,start:0,keys:"great taste, premium, kape",photo:""},
-  {code:"GT-GRAN",name:"Great Taste Granules Strong 40g",cat:"Groceries",unit:"pc",cost:0,price:52,reo:0,start:0,keys:"great taste, granules, kape",photo:""},
-  {code:"CM-150",name:"Coffee-Mate 150g",cat:"Groceries",unit:"pc",cost:0,price:52,reo:0,start:0,keys:"coffeemate, 150, creamer",photo:""},
-  {code:"CM-220",name:"Coffee-Mate 220g",cat:"Groceries",unit:"pc",cost:0,price:68,reo:0,start:0,keys:"coffeemate, 220, creamer",photo:""},
-  {code:"OATS-WG",name:"Golden Oats Whole Grain",cat:"Groceries",unit:"pc",cost:0,price:62,reo:0,start:0,keys:"oats, golden, oatmeal",photo:""},
-  {code:"OATS-QC",name:"Golden Oats Quick Cooking",cat:"Groceries",unit:"pc",cost:0,price:43,reo:0,start:0,keys:"oats, oatmeal",photo:""},
-  {code:"EDEN",name:"Eden cheese box",cat:"Groceries",unit:"pc",cost:0,price:47,reo:0,start:0,keys:"eden, keso, cheese",photo:""},
-  {code:"CREAM-N",name:"Nestlé All Purpose Cream",cat:"Groceries",unit:"pc",cost:0,price:50,reo:0,start:0,keys:"cream, nestle, krema",photo:""},
-  {code:"BEAR-P",name:"Bear Brand Fortified pouch",cat:"Groceries",unit:"pc",cost:0,price:90,reo:0,start:0,keys:"bear brand, pouch, gatas",photo:""},
-  {code:"ALA-300",name:"Alaska Fortified 300g",cat:"Groceries",unit:"pc",cost:0,price:95,reo:0,start:0,keys:"alaska 300, gatas",photo:""},
-  {code:"ALA-840",name:"Alaska Fortified 840g",cat:"Groceries",unit:"pc",cost:0,price:264,reo:0,start:0,keys:"alaska 840, gatas",photo:""},
-  {code:"KT-400",name:"Krem-Top 400g",cat:"Groceries",unit:"pc",cost:0,price:105,reo:0,start:0,keys:"kremtop 400, creamer",photo:""},
-  {code:"KT-220",name:"Krem-Top 220g",cat:"Groceries",unit:"pc",cost:0,price:60,reo:0,start:0,keys:"kremtop 220, creamer",photo:""},
-  {code:"KT-150",name:"Krem-Top 150g",cat:"Groceries",unit:"pc",cost:0,price:36,reo:0,start:0,keys:"kremtop 150, creamer",photo:""},
-  {code:"BONNA",name:"Bonna 0-6 months 350g",cat:"Groceries",unit:"pc",cost:0,price:280,reo:0,start:0,keys:"bonna, infant, gatas, formula",photo:""},
-  {code:"BONAKID",name:"Bonakid 1-3 350g",cat:"Groceries",unit:"pc",cost:0,price:260,reo:0,start:0,keys:"bonakid, gatas, formula",photo:""},
-  {code:"NIDO",name:"Nido Junior 1+ 400g",cat:"Groceries",unit:"pc",cost:0,price:280,reo:0,start:0,keys:"nido, gatas, formula",photo:""},
-  {code:"CAL-1KG",name:"Calumet baking powder 1kg",cat:"Groceries",unit:"pc",cost:0,price:229,reo:0,start:0,keys:"calumet, baking powder, pampaalsa",photo:""},
-  {code:"CAL-BOX",name:"Calumet / Queen baking powder box",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"baking powder, calumet, queen, pampaalsa",photo:""},
-  {code:"CORN-R",name:"RAM Pure Cornstarch",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"cornstarch, ram, gawgaw",photo:""},
-  {code:"CORN-GH",name:"Golden Harvest cornstarch",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"cornstarch, gawgaw",photo:""},
-  {code:"SODA",name:"Baking soda box",cat:"Groceries",unit:"pc",cost:0,price:25,reo:0,start:0,keys:"baking soda, soda",photo:""},
-  {code:"SOJU",name:"Chingu Soju 360ml",cat:"Groceries",unit:"pc",cost:0,price:80,reo:0,start:0,keys:"soju, chingu, alak",photo:""},
-  {code:"PABLO",name:"Pablo Light 375ml",cat:"Groceries",unit:"pc",cost:0,price:500,reo:0,start:0,keys:"pablo, alak",photo:""},
-  {code:"FUND",name:"Fundador Super Special",cat:"Groceries",unit:"pc",cost:0,price:450,reo:0,start:0,keys:"fundador, alak",photo:""},
-  {code:"ALF-L",name:"Alfonso I Light 1L",cat:"Groceries",unit:"pc",cost:0,price:380,reo:0,start:0,keys:"alfonso, light, alak",photo:""},
-  {code:"GINEBRA",name:"Ginebra San Miguel 350ml",cat:"Groceries",unit:"pc",cost:0,price:70,reo:0,start:0,keys:"ginebra, gsm, alak",photo:""},
-  {code:"FIESTA",name:"Del Monte Fiesta cocktail",cat:"Groceries",unit:"pc",cost:0,price:85,reo:0,start:0,keys:"fiesta, fruit cocktail",photo:""},
-  {code:"TODAYS",name:"Today's Mixed Fruits",cat:"Groceries",unit:"pc",cost:0,price:90,reo:0,start:0,keys:"todays, fruit salad",photo:""},
-  {code:"DM-CORN",name:"Del Monte cream style corn",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"del monte, corn, mais",photo:""},
-  {code:"UFC-CORN",name:"UFC whole corn kernels",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"ufc, corn, mais",photo:""},
-  {code:"MUSH",name:"Best Home whole mushrooms",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"mushroom, kabute",photo:""},
-  {code:"UFC-PEA",name:"UFC green peas",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"ufc, peas, gisantes",photo:""},
-  {code:"NATA",name:"Tita nata de coco",cat:"Groceries",unit:"pc",cost:0,price:55,reo:0,start:0,keys:"nata",photo:""},
-  {code:"KAONG",name:"CDO kaong white",cat:"Groceries",unit:"pc",cost:0,price:55,reo:0,start:0,keys:"kaong",photo:""},
-  {code:"DM-CHK",name:"Del Monte pineapple chunks",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"pineapple chunks, pinya",photo:""},
-  {code:"DM-CRU",name:"Del Monte pineapple crushed",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"pineapple crushed, pinya",photo:""},
-  {code:"DM-SLI",name:"Del Monte pineapple slices",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"pineapple slices, pinya",photo:""},
-  {code:"ARG-LOAF",name:"Argentina meat loaf",cat:"Groceries",unit:"pc",cost:0,price:38,reo:0,start:0,keys:"argentina, loaf",photo:""},
-  {code:"ARG-SAU",name:"Argentina fiesta sausage",cat:"Groceries",unit:"pc",cost:0,price:33,reo:0,start:0,keys:"argentina, sausage",photo:""},
-  {code:"ARG-GIN",name:"Argentina giniling",cat:"Groceries",unit:"pc",cost:0,price:32,reo:0,start:0,keys:"argentina, giniling",photo:""},
-  {code:"CDO-KN",name:"CDO Karne Norte",cat:"Groceries",unit:"pc",cost:0,price:38,reo:0,start:0,keys:"karne norte",photo:""},
-  {code:"FRESCA",name:"Fresca tuna 175g",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"fresca, tuna",photo:""},
-  {code:"TIGA",name:"TigaBunga squid in ink",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"squid, tigabunga, pusit",photo:""},
-  {code:"UNIPAK",name:"Uni-Pak mackerel",cat:"Groceries",unit:"pc",cost:0,price:40,reo:0,start:0,keys:"unipak, mackerel",photo:""},
-  {code:"HOKK",name:"Hokkaido mackerel",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"hokkaido, mackerel",photo:""},
-  {code:"YT-CB",name:"Young's Town corned beef",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"youngs town, corned, karne",photo:""},
-  {code:"YT-SAR",name:"Young's Town sardines tomato",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"sardines, youngs, sardinas",photo:""},
-  {code:"YT-HOT",name:"Young's Town sardines hot",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"sardines, spicy, sardinas",photo:""},
-  {code:"SM-CHILI",name:"San Marino chili corned tuna",cat:"Groceries",unit:"pc",cost:0,price:42,reo:0,start:0,keys:"san marino, chili, tuna",photo:""},
-  {code:"SM-CORN",name:"San Marino corned tuna",cat:"Groceries",unit:"pc",cost:0,price:42,reo:0,start:0,keys:"san marino, tuna",photo:""},
-  {code:"CENT",name:"Century tuna flakes in oil",cat:"Groceries",unit:"pc",cost:0,price:38,reo:0,start:0,keys:"century tuna",photo:""},
-  {code:"MALING",name:"Maling luncheon meat",cat:"Groceries",unit:"pc",cost:0,price:55,reo:0,start:0,keys:"maling",photo:""},
-  {code:"KNORR",name:"Knorr sinigang sampalok",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"knorr, sinigang",photo:""},
-  {code:"MAGIC",name:"Maggi Magic Sarap",cat:"Groceries",unit:"pc",cost:0,price:8,reo:0,start:0,keys:"magic sarap",photo:""},
-  {code:"SWAN-1L",name:"Silver Swan soy 1L",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"silver swan, toyo",photo:""},
-  {code:"SWAN-4L",name:"Silver Swan soy 3.785L",cat:"Groceries",unit:"pc",cost:0,price:140,reo:0,start:0,keys:"silver swan, gallon, toyo",photo:""},
-  {code:"SWAN-200",name:"Silver Swan soy 200ml pouch",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"silver swan, 200, toyo",photo:""},
-  {code:"SWAN-PET",name:"Silver Swan soy PET small",cat:"Groceries",unit:"pc",cost:0,price:25,reo:0,start:0,keys:"silver swan bottle, toyo",photo:""},
-  {code:"DP-VIN1",name:"Datu Puti vinegar 1L",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"datu puti, suka",photo:""},
-  {code:"DP-SOY1",name:"Datu Puti soy 1L",cat:"Groceries",unit:"pc",cost:0,price:45,reo:0,start:0,keys:"datu puti, toyo",photo:""},
-  {code:"DP-SOY2",name:"Datu Puti soy 200ml pouch",cat:"Groceries",unit:"pc",cost:0,price:12,reo:0,start:0,keys:"datu puti, 200, toyo",photo:""},
-  {code:"DP-VIN2",name:"Datu Puti vinegar 200ml",cat:"Groceries",unit:"pc",cost:0,price:9,reo:0,start:0,keys:"suka 200, datu puti",photo:""},
-  {code:"DP-PET",name:"Datu Puti soy PET small",cat:"Groceries",unit:"pc",cost:0,price:26,reo:0,start:0,keys:"datu puti bottle, toyo",photo:""},
-  {code:"LORINS",name:"Lorins patis pouch",cat:"Groceries",unit:"pc",cost:0,price:20,reo:0,start:0,keys:"lorins, patis",photo:""},
-  {code:"PALM-1.5",name:"Unicorn Palm Olein 1.5L",cat:"Groceries",unit:"pc",cost:0,price:95,reo:0,start:0,keys:"oil, palm, unicorn, mantika",photo:""},
-  {code:"UFC-KET",name:"UFC Tamis Anghang banana catsup bottle",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"ufc, catsup, sarsa",photo:""},
-  {code:"PAPA-KET",name:"Papa banana ketchup bottle",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"papa, ketchup, sarsa",photo:""},
-  {code:"MT-SAR",name:"Mang Tomas All-Around Sarsa bottle",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"mang tomas, sarsa",photo:""},
-  {code:"DM-ORG",name:"Del Monte Original tomato sauce pouch",cat:"Groceries",unit:"pc",cost:0,price:22,reo:0,start:0,keys:"tomato sauce",photo:""},
-  {code:"DM-FIL",name:"Del Monte Filipino tomato sauce pouch",cat:"Groceries",unit:"pc",cost:0,price:25,reo:0,start:0,keys:"tomato sauce, filipino",photo:""},
-  {code:"PAPA-P",name:"Papa banana ketchup pouch 100g",cat:"Groceries",unit:"pc",cost:0,price:13,reo:0,start:0,keys:"papa pouch, ketchup",photo:""},
-  {code:"UFC-P",name:"UFC Tamis Anghang pouch 100g",cat:"Groceries",unit:"pc",cost:0,price:14,reo:0,start:0,keys:"ufc pouch, catsup",photo:""},
-  {code:"MT-P",name:"Mang Tomas sarsa pouch 100g",cat:"Groceries",unit:"pc",cost:0,price:14,reo:0,start:0,keys:"mang tomas pouch, sarsa",photo:""},
-  {code:"DM-CHILI",name:"Del Monte sweet chili sauce",cat:"Groceries",unit:"pc",cost:0,price:35,reo:0,start:0,keys:"sweet chili",photo:""},
-  {code:"UFC-CHILI",name:"UFC sweet chili sauce",cat:"Groceries",unit:"pc",cost:0,price:32,reo:0,start:0,keys:"ufc chili",photo:""},
-  {code:"ALA-EVA",name:"Alaska Evaporada",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"evaporada, alaska",photo:""},
-  {code:"ALA-CLA",name:"Alaska Classic condensed",cat:"Groceries",unit:"pc",cost:0,price:13,reo:0,start:0,keys:"alaska classic, condensada",photo:""},
-  {code:"ALA-CON",name:"Alaska Condensada",cat:"Groceries",unit:"pc",cost:0,price:41,reo:0,start:0,keys:"condensada, alaska",photo:""},
-  {code:"COWBELL",name:"Cow Bell condensada",cat:"Groceries",unit:"pc",cost:0,price:39,reo:0,start:0,keys:"cowbell, condensada",photo:""},
-  {code:"COWB-S",name:"Cow Bell Condensada small",cat:"Groceries",unit:"pc",cost:0,price:28,reo:0,start:0,keys:"cowbell small, condensada",photo:""},
-  {code:"COWB-L",name:"Cow Bell Condensarap big",cat:"Groceries",unit:"pc",cost:0,price:55,reo:0,start:0,keys:"cowbell, condensarap",photo:""}
-];
-const GROC_REFRESH = new Set(["YUM-HD","YUM-TO","CHUMZ","FISHCK","BAWANG","ALI-SW","ALI-BBQ","MUNCH-R","MUNCH-G","BANGUS","STAR-M","RENO","LC-HAM","LC-CHK","LC-TUN","LC-BAC","ALASKA-S","BEAR-S","NES-CW","NES-ORG","NES-40","KOP-BR","KOP-BL","KOP-BK","GT-W","GT-CH","GT-PREM","GT-GRAN","CM-150","CM-220","OATS-WG","OATS-QC","EDEN","CREAM-N","BEAR-P","ALA-300","ALA-840","KT-400","KT-220","KT-150","BONNA","BONAKID","NIDO","CAL-1KG","CAL-BOX","CORN-R","CORN-GH","SODA","SOJU","PABLO","FUND","ALF-L","GINEBRA","FIESTA","TODAYS","DM-CORN","UFC-CORN","MUSH","UFC-PEA","NATA","KAONG","DM-CHK","DM-CRU","DM-SLI","ARG-LOAF","ARG-SAU","ARG-GIN","CDO-KN","FRESCA","TIGA","UNIPAK","HOKK","YT-CB","YT-SAR","YT-HOT","SM-CHILI","SM-CORN","CENT","MALING","KNORR","MAGIC","SWAN-1L","SWAN-4L","SWAN-200","SWAN-PET","DP-VIN1","DP-SOY1","DP-SOY2","DP-VIN2","DP-PET","LORINS","PALM-1.5","UFC-KET","PAPA-KET","MT-SAR","DM-ORG","DM-FIL","PAPA-P","UFC-P","MT-P","DM-CHILI","UFC-CHILI","ALA-EVA","ALA-CLA","ALA-CON","COWBELL","COWB-S","COWB-L"]);
-const EN_KEYS = {
-  UNL:"fuel", PUNL:"premium gasoline, fuel",
-  HOOK6:"fish hook", LINE50:"fishing line", SINK:"lead weight", BAIT:"dried bait",
-  COKE8:"soda, soft drink, cola", COKE15:"soda, soft drink, cola", COKECS:"soda, soft drink, cola, case",
-  PEPSI8:"soda, soft drink, cola", RC8:"soda, soft drink, cola", "C2-500":"green tea, soft drink",
-  WAT500:"drinking water", SML330:"beer", "SM-PALE":"beer", RH330:"beer",
-  "LM-PC":"instant noodles", NOVA:"chips, snack", KPK78:"coffee", EMPTY:"empty bottle",
-  "YUM-HD":"snack, hotdog", "YUM-TO":"snack, tomato", CHUMZ:"snack, cheese", FISHCK:"snack, fish cake",
-  BAWANG:"garlic, snack", "ALI-SW":"sweet corn, snack", "ALI-BBQ":"barbecue, snack",
-  "MUNCH-R":"green peas, snack, spicy", "MUNCH-G":"green peas, snack", BANGUS:"fish crackers, snack",
-  "STAR-M":"margarine", RENO:"liver spread", "LC-HAM":"ham spread", "LC-CHK":"chicken spread",
-  "LC-TUN":"tuna spread", "LC-BAC":"bacon spread",
-  "ALASKA-S":"condensed milk, milk", "BEAR-S":"powdered milk, milk",
-  "NES-CW":"coffee", "NES-ORG":"coffee", "NES-40":"coffee",
-  "KOP-BR":"coffee", "KOP-BL":"coffee", "KOP-BK":"coffee",
-  "GT-W":"coffee", "GT-CH":"coffee, chocolate", "GT-PREM":"coffee", "GT-GRAN":"coffee",
-  "CM-150":"coffee creamer", "CM-220":"coffee creamer",
-  "OATS-WG":"oatmeal", "OATS-QC":"oatmeal", EDEN:"cheese", "CREAM-N":"all purpose cream",
-  "BEAR-P":"powdered milk, milk", "ALA-300":"powdered milk, milk", "ALA-840":"powdered milk, milk",
-  "KT-400":"creamer", "KT-220":"creamer", "KT-150":"creamer",
-  BONNA:"baby milk, infant formula, milk", BONAKID:"toddler milk, formula, milk", NIDO:"toddler milk, formula, milk",
-  "CAL-1KG":"baking powder", "CAL-BOX":"baking powder", "CORN-R":"cornstarch", "CORN-GH":"cornstarch", SODA:"baking soda",
-  SOJU:"liquor, alcohol", PABLO:"liquor, alcohol", FUND:"brandy, liquor, alcohol",
-  "ALF-L":"brandy, liquor, alcohol", GINEBRA:"gin, liquor, alcohol",
-  FIESTA:"fruit cocktail", TODAYS:"mixed fruit, fruit cocktail",
-  "DM-CORN":"cream corn", "UFC-CORN":"whole corn", MUSH:"mushroom", "UFC-PEA":"green peas",
-  NATA:"coconut gel", KAONG:"sugar palm, palm fruit",
-  "DM-CHK":"pineapple", "DM-CRU":"crushed pineapple", "DM-SLI":"pineapple",
-  "ARG-LOAF":"meat loaf", "ARG-SAU":"sausage", "ARG-GIN":"ground pork, ground meat",
-  "CDO-KN":"corned beef", FRESCA:"canned tuna", TIGA:"squid",
-  UNIPAK:"canned mackerel", HOKK:"canned mackerel",
-  "YT-CB":"corned beef", "YT-SAR":"sardines", "YT-HOT":"hot sardines",
-  "SM-CHILI":"canned tuna, chili", "SM-CORN":"canned tuna", CENT:"canned tuna", MALING:"luncheon meat",
-  KNORR:"tamarind soup, sour soup mix", MAGIC:"seasoning",
-  "SWAN-1L":"soy sauce", "SWAN-4L":"soy sauce", "SWAN-200":"soy sauce", "SWAN-PET":"soy sauce",
-  "DP-VIN1":"vinegar", "DP-SOY1":"soy sauce", "DP-SOY2":"soy sauce", "DP-VIN2":"vinegar", "DP-PET":"soy sauce",
-  LORINS:"fish sauce", "PALM-1.5":"cooking oil",
-  "UFC-KET":"banana ketchup", "PAPA-KET":"banana ketchup", "MT-SAR":"sauce",
-  "DM-ORG":"tomato sauce", "DM-FIL":"tomato sauce", "PAPA-P":"banana ketchup", "UFC-P":"banana ketchup",
-  "MT-P":"sauce", "DM-CHILI":"chili sauce", "UFC-CHILI":"chili sauce",
-  "ALA-EVA":"evaporated milk", "ALA-CLA":"condensed milk", "ALA-CON":"condensed milk",
-  COWBELL:"condensed milk", "COWB-S":"condensed milk", "COWB-L":"condensed milk"
-};
+const SEED = [];
+/* Demo/seed products removed — fresh installs start with an empty catalog.
+   Mom fills items via Catalog or CSV import on Backup. */
 function mergeKeys(a, b) {
   const parts = String(a||"").split(",").map(s => s.trim()).filter(Boolean);
   const have = new Set(parts.map(s => s.toLowerCase()));
@@ -987,10 +841,10 @@ const STORES = [
   {id:"fish", name:"Fishing supplies"}
 ];
 function seedFor(name) {
-  return SEED.filter(s => s.cat===name).map(x => ({...x, active:true}));
+  return [];
 }
 function blankStore(name) {
-  return { settings:{ name, nextRcpt:1001, float:2000 }, catalog: seedFor(name), sales:[], invoices:[], cart:[] };
+  return { settings:{ name, nextRcpt:1001, float:2000 }, catalog: [], sales:[], invoices:[], cart:[] };
 }
 let tutorIsNew = false;
 function load() {
@@ -1021,24 +875,9 @@ function load() {
   if (!Array.isArray(d.removed)) d.removed = [];
   STORES.forEach(s => {
     if (!d.stores[s.id]) d.stores[s.id] = blankStore(s.name);
-    seedFor(s.name).forEach(item => {
-      const book = d.stores[s.id];
-      const hits = [];
-      book.catalog.forEach((c,i) => { if (c.code===item.code) hits.push(i); });
-      const keys = mergeKeys(item.keys, EN_KEYS[item.code]);
-      if ((d.removed||[]).includes(s.id+":"+item.code)) {
-        for (let i = hits.length - 1; i >= 0; i--) book.catalog.splice(hits[i], 1);
-        return;
-      }
-      if (!hits.length) { book.catalog.push({...item, keys}); return; }
-      book.catalog[hits[0]].keys = mergeKeys(book.catalog[hits[0]].keys, keys);
-      if (hits.length > 1) {
-        for (let i = hits.length - 1; i >= 1; i--) book.catalog.splice(hits[i], 1);
-      }
-    });
+    if (!Array.isArray(d.stores[s.id].catalog)) d.stores[s.id].catalog = [];
+    // Keep fuel unit = L when those SKUs exist (no longer auto-seeded).
     if (s.id==="gas") {
-      const gone = new Set(["MRB-RD","FRT-RD","MTY-RD","OIL2T","LOAD50","LOAD100"]);
-      d.stores.gas.catalog = d.stores.gas.catalog.filter(c => !gone.has(c.code));
       d.stores.gas.catalog.forEach(c => { if (c.code==="UNL" || c.code==="PUNL") c.unit = "L"; });
     }
   });
@@ -1076,33 +915,8 @@ function catalogHas(d, storeId, code) {
   return !!(d.stores[storeId] && (d.stores[storeId].catalog||[]).some(c => c.code===code && c.active!==false));
 }
 function seedFavsIfNeeded(d) {
-  if (Array.isArray(d.fav) && d.fav.length) return;
-  const fav = [];
-  const push = (sid, code) => {
-    if (fav.length>=8) return;
-    const k = favKey(sid, code);
-    if (fav.includes(k)) return;
-    if (catalogHas(d, sid, code)) fav.push(k);
-  };
-  push("groc", "COKE8");
-  push("groc", "COKE15");
-  push("groc", "PEPSI8");
-  ["YUM-HD","YUM-TO","CHUMZ","FISHCK","BAWANG","ALI-SW","ALI-BBQ"].forEach(code => push("groc", code));
-  STORES.forEach(s => {
-    (d.stores[s.id].catalog||[]).forEach(c => {
-      if (fav.length>=8) return;
-      const hay = ((c.name||"")+" "+(c.keys||"")).toLowerCase();
-      if (!/(^|[^a-z])(kape|coffee|kopiko|nescafe|nescaf)([^a-z]|$)/.test(hay) && !hay.includes("great taste")) return;
-      push(s.id, c.code);
-    });
-  });
-  STORES.forEach(s => {
-    (d.stores[s.id].catalog||[]).forEach(c => {
-      if (fav.length>=8) return;
-      if (c.cat==="Load" || /\bload\b/i.test(c.keys||"") || /\bload\b/i.test(c.name||"")) push(s.id, c.code);
-    });
-  });
-  d.fav = fav;
+  if (Array.isArray(d.fav)) return;
+  d.fav = [];
 }
 let DB = load();
 let IDLE_MS = 120000;
@@ -2729,6 +2543,270 @@ $("wipeBtn").onclick = () => {
   st().sales=[]; st().invoices=[]; st().settings.nextRcpt=1001; save(); renderAll();
 };
 
+const CAT_CSV_HEAD = ["Name","SKU","Price","Cost","Quantity","Category","Unit"];
+let catImportRows = [];
+
+function csvEscape(v) {
+  const s = String(v==null?"":v);
+  if (/[",\n\r]/.test(s)) return '"'+s.replace(/"/g,'""')+'"';
+  return s;
+}
+function parseCsvText(text) {
+  const src = String(text||"").replace(/^\uFEFF/, "");
+  const rows = [];
+  let row = [], cell = "", i = 0, inQ = false;
+  while (i < src.length) {
+    const ch = src[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (src[i+1] === '"') { cell += '"'; i += 2; continue; }
+        inQ = false; i++; continue;
+      }
+      cell += ch; i++; continue;
+    }
+    if (ch === '"') { inQ = true; i++; continue; }
+    if (ch === ",") { row.push(cell); cell = ""; i++; continue; }
+    if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i+1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some(c => String(c).trim()!=="")) rows.push(row);
+      row = []; i++; continue;
+    }
+    cell += ch; i++;
+  }
+  row.push(cell);
+  if (row.some(c => String(c).trim()!=="")) rows.push(row);
+  return rows;
+}
+function normCatHeader(h) {
+  const k = String(h||"").trim().toLowerCase().replace(/[\s_/]+/g,"");
+  const map = {
+    name:"name", item:"name", product:"name", productname:"name",
+    sku:"sku", code:"sku", itemcode:"sku", barcode:"sku", barcodenumber:"sku",
+    price:"price", presyo:"price", sell:"price", selling:"price",
+    cost:"cost", costprice:"cost",
+    quantity:"qty", qty:"qty", stock:"qty", start:"qty", startstock:"qty", onhand:"qty",
+    category:"cat", cat:"cat", store:"cat",
+    unit:"unit", uom:"unit",
+    keywords:"keys", keys:"keys", tags:"keys"
+  };
+  return map[k] || "";
+}
+function catalogCsvRows(includeStore) {
+  const out = [];
+  STORES.forEach(s => {
+    (DB.stores[s.id].catalog||[]).forEach(c => {
+      if (c.active===false) return;
+      const row = {
+        store: s.name,
+        name: c.name||"",
+        sku: c.code||"",
+        price: c.price==null?"":c.price,
+        cost: c.cost==null?"":c.cost,
+        qty: c.start==null?"":c.start,
+        cat: c.cat||s.name,
+        unit: c.unit||"pc"
+      };
+      out.push(row);
+    });
+  });
+  return out;
+}
+function catalogCsvText(rows, withStore) {
+  const head = withStore ? ["Store"].concat(CAT_CSV_HEAD) : CAT_CSV_HEAD.slice();
+  const lines = [head.join(",")];
+  rows.forEach(r => {
+    const cols = withStore
+      ? [r.store, r.name, r.sku, r.price, r.cost, r.qty, r.cat, r.unit]
+      : [r.name, r.sku, r.price, r.cost, r.qty, r.cat, r.unit];
+    lines.push(cols.map(csvEscape).join(","));
+  });
+  return lines.join("\n");
+}
+function downloadCatalogBackupAll() {
+  const rows = catalogCsvRows(true);
+  const name = "S&K-catalog-backup-"+today()+".csv";
+  downloadCsv(name, catalogCsvText(rows, true));
+  return rows.length;
+}
+function storeIdFromCatName(cat) {
+  const n = String(cat||"").trim().toLowerCase();
+  const hit = STORES.find(s => s.name.toLowerCase()===n || s.id===n);
+  return hit ? hit.id : null;
+}
+function rowsFromCatalogCsv(text) {
+  const grid = parseCsvText(text);
+  if (!grid.length) throw new Error("Empty CSV");
+  const headers = grid[0].map(normCatHeader);
+  if (!headers.includes("name") && !headers.includes("sku")) throw new Error("Need Name or SKU column");
+  const out = [];
+  const errs = [];
+  for (let r = 1; r < grid.length; r++) {
+    const cells = grid[r];
+    const obj = {};
+    headers.forEach((h, i) => { if (h) obj[h] = (cells[i]==null?"":String(cells[i])).trim(); });
+    const name = obj.name||"";
+    let sku = (obj.sku||"").toUpperCase().replace(/\s+/g,"");
+    if (!name && !sku) continue;
+    if (!sku) sku = suggestCode(name || "ITEM", obj.unit || "pc", DB.current);
+    const price = Number(String(obj.price||"0").replace(/,/g,""));
+    const cost = Number(String(obj.cost||"0").replace(/,/g,""));
+    const qty = Number(String(obj.qty||"0").replace(/,/g,""));
+    if (!name) { errs.push("Row "+(r+1)+": missing name"); continue; }
+    if (!isFinite(price) || price < 0) { errs.push("Row "+(r+1)+": bad price"); continue; }
+    const cat = obj.cat || storeName(DB.current) || "Groceries";
+    const unit = obj.unit || (sku==="UNL"||sku==="PUNL" ? "L" : "pc");
+    out.push({
+      code: sku,
+      name,
+      cat,
+      unit,
+      cost: isFinite(cost) && cost>=0 ? cost : 0,
+      price,
+      start: isFinite(qty) && qty>=0 ? qty : 0,
+      reo: 0,
+      keys: (obj.keys||"").toLowerCase(),
+      active: true,
+      _storeHint: storeIdFromCatName(cat)
+    });
+  }
+  return { rows: out, errs };
+}
+function showCatImportPreview(parsed) {
+  catImportRows = parsed.rows;
+  const box = $("catImpPreview");
+  const table = $("catImpTable");
+  const sum = $("catImpSummary");
+  const msg = $("catImpMsg");
+  if (!box || !table) return;
+  box.style.display = "block";
+  const storeLabel = storeName(DB.current)||"this store";
+  sum.textContent = parsed.rows.length+" item(s) ready for "+storeLabel
+    + (parsed.errs.length ? " · "+parsed.errs.length+" row(s) skipped" : "");
+  msg.textContent = parsed.errs.slice(0,5).join(" · ");
+  msg.className = parsed.errs.length ? "warn" : "muted";
+  const show = parsed.rows.slice(0,40);
+  table.innerHTML = "<tr><th>SKU</th><th>Name</th><th>Price</th><th>Cost</th><th>Qty</th><th>Category</th><th>Unit</th></tr>"
+    + show.map(r => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.price)}</td><td>${esc(r.cost)}</td><td>${esc(r.start)}</td><td>${esc(r.cat)}</td><td>${esc(r.unit)}</td></tr>`).join("")
+    + (parsed.rows.length>40 ? `<tr><td colspan="7" class="muted">…and ${parsed.rows.length-40} more</td></tr>` : "");
+}
+function clearCatImportPreview() {
+  catImportRows = [];
+  if ($("catImpPreview")) $("catImpPreview").style.display = "none";
+  if ($("catImpFile")) $("catImpFile").value = "";
+  if ($("catImpMsg")) { $("catImpMsg").textContent = ""; $("catImpMsg").className = "muted"; }
+  if ($("catImpTable")) $("catImpTable").innerHTML = "";
+}
+function applyCatalogImport(rows) {
+  const sid = DB.current;
+  const book = DB.stores[sid];
+  if (!book) return { added:0, updated:0 };
+  let added = 0, updated = 0;
+  rows.forEach(r => {
+    const row = {
+      code: r.code, name: r.name, cat: r.cat || storeName(sid),
+      unit: r.unit || "pc", cost: Number(r.cost)||0, price: Number(r.price)||0,
+      reo: Number(r.reo)||0, start: Number(r.start)||0,
+      keys: r.keys || "", photo: "", active: true
+    };
+    const old = book.catalog.find(c => c.code===row.code);
+    if (old && old.photo) row.photo = old.photo;
+    if (old && old.keys && !row.keys) row.keys = old.keys;
+    const ix = book.catalog.findIndex(c => c.code===row.code);
+    if (ix>=0) { book.catalog[ix] = {...book.catalog[ix], ...row}; updated++; }
+    else { book.catalog.push(row); added++; }
+    unmarkRemoved(sid, row.code);
+  });
+  // Drop favorites that no longer exist after imports into a previously empty book — keep valid ones
+  if (Array.isArray(DB.fav)) {
+    DB.fav = DB.fav.filter(k => {
+      const [fs, code] = String(k).split(":");
+      return catalogHas(DB, fs, code);
+    });
+  }
+  save();
+  return { added, updated };
+}
+
+$("catTplBtn").onclick = () => {
+  const sample = CAT_CSV_HEAD.join(",") + "\n"
+    + "Coke Mismo,COKE8,22,16,48,Groceries,btl\n"
+    + "Unleaded,UNL,0,0,0,Gas station,L\n";
+  downloadCsv("S&K-catalog-template.csv", sample);
+  sndTap();
+};
+$("catExpBtn").onclick = () => {
+  const sid = DB.current;
+  const rows = (DB.stores[sid].catalog||[]).filter(c => c.active!==false).map(c => ({
+    name: c.name||"", sku: c.code||"", price: c.price==null?"":c.price,
+    cost: c.cost==null?"":c.cost, qty: c.start==null?"":c.start,
+    cat: c.cat||storeName(sid), unit: c.unit||"pc"
+  }));
+  downloadCsv("S&K-"+(storeName(sid)||"store").replace(/\s+/g,"-")+"-catalog-"+today()+".csv", catalogCsvText(rows, false));
+  sndTap();
+};
+$("catImpFile").onchange = ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = rowsFromCatalogCsv(String(r.result||""));
+      if (!parsed.rows.length) { alert("No valid product rows in that CSV."); clearCatImportPreview(); return; }
+      showCatImportPreview(parsed);
+      sndOk();
+    } catch(e) {
+      alert("Could not read CSV: "+(e.message||e));
+      clearCatImportPreview();
+      sndErr();
+    }
+  };
+  r.readAsText(f);
+};
+$("catImpCancel").onclick = () => { clearCatImportPreview(); sndTap(); };
+$("catImpGo").onclick = () => {
+  if (!catImportRows.length) { alert("Nothing to import."); return; }
+  const storeLabel = storeName(DB.current)||"this store";
+  if (!confirm("Import "+catImportRows.length+" item(s) into "+storeLabel+"? Matching SKUs update; new SKUs are added. Sales stay.")) return;
+  const res = applyCatalogImport(catImportRows);
+  clearCatImportPreview();
+  renderAll();
+  alert("Imported into "+storeLabel+": "+res.added+" new, "+res.updated+" updated.");
+  sndOk();
+};
+
+$("clearCatBtn").onclick = () => {
+  const typed = String(($("clearCatConfirm")&&$("clearCatConfirm").value)||"").trim().toUpperCase();
+  const msg = $("clearCatMsg");
+  if (typed !== "CLEAR") {
+    if (msg) { msg.textContent = "Type CLEAR (all caps) in the box first."; msg.className = "warn"; }
+    sndErr();
+    return;
+  }
+  const count = catalogCsvRows(true).length;
+  if (!confirm("Download a CSV backup, then erase ALL products in Groceries, Gas station, and Fishing supplies?\n\nSales history stays. "+count+" item(s) will be removed.")) return;
+  try {
+    downloadCatalogBackupAll();
+  } catch(e) {
+    alert("Could not download backup. Catalog was not cleared.");
+    sndErr();
+    return;
+  }
+  STORES.forEach(s => {
+    const book = DB.stores[s.id];
+    if (!book) return;
+    (book.catalog||[]).forEach(c => markRemoved(s.id, c.code));
+    book.catalog = [];
+    book.cart = [];
+  });
+  if (Array.isArray(DB.cart)) DB.cart = [];
+  DB.fav = [];
+  if ($("clearCatConfirm")) $("clearCatConfirm").value = "";
+  if (msg) { msg.textContent = "Catalog cleared. CSV backup downloaded. Sales kept."; msg.className = "ok"; }
+  save();
+  renderAll();
+  sndOk();
+};
+
 const TUTOR_REV = 5;
 const GUIDE_UI = {
   en: { help:"Help", faq:"FAQ", tutor:"Tutorial", lang:"Language", news:"What's new", menu:"Menu",
@@ -2784,6 +2862,8 @@ const FAQ = {
     {q:"What does Close day do?", a:"It saves a close record for that date (per-store totals plus one house cash count) and downloads three store CSVs. Sales on a closed day still save; run Close again to refresh the three files."},
     {q:"How do I refund?", a:"Open Sales, tap the receipt, and check the items to give back. Set how many, then Refund selected. The original sale stays. Stock comes back, and the day’s total goes down."},
     {q:"How do I back up?", a:"Open Backup, then Export. Keep that file. Import on this iPad brings the books back. This includes sales, catalog, and staff."},
+    {q:"How do I clear the catalog and start over?", a:"Open Backup. Under Clear catalog, type CLEAR, then tap Clear catalog. A CSV backup downloads first. Sales stay. Then use Catalog CSV to import your real inventory."},
+    {q:"How do I import many products at once?", a:"Open Backup → Catalog CSV. Download the blank template, fill Name/SKU/Price/Cost/Quantity/Category/Unit, choose the CSV, check the preview, then Import into this store. Switch store first if needed."},
     {q:"The screen looks old.", a:"Close the site completely, then open it again. The register updates when it is opened fresh."},
     {q:"The sound is too loud.", a:"Open Backup and uncheck Sound. The taps and the save beep stop."}
   ],

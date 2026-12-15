@@ -1,4 +1,4 @@
-const CACHE = "sk-v44";
+const CACHE = "sk-v45";
 self.addEventListener("install", e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./manifest.json"])));
